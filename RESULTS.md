@@ -88,4 +88,4 @@ The canary check also confirms that the SBOM lists `pyyaml` at version 5.3.1, so
 
 - The fixtures are simple and obvious on purpose. They show that each scanner is wired up and working, not how well it finds subtle bugs.
 - The clean app is tiny. A real application would have more dependencies and almost certainly some findings.
-- Code scanning (the Security tab) only works on public repositories, so these runs did not upload SARIF. That part is checked again after the repository goes public.
+- These numbers come from the job logs and reports. Code scanning (the Security tab) receives the same findings as SARIF, but it adds nothing to the counts above.
