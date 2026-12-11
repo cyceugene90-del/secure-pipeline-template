@@ -289,7 +289,13 @@ PARSERS = {
 def load_findings(tool, path):
     if tool not in PARSERS:
         raise ReportError(f"unknown tool {tool!r}, expected one of {', '.join(TOOLS)}")
-    return PARSERS[tool](load_json(path))
+    # Some tools list the same finding more than once (pip-audit does when a
+    # package is reached through more than one requirements path). Count each
+    # finding once so the numbers in summaries mean something.
+    unique = {}
+    for finding in PARSERS[tool](load_json(path)):
+        unique.setdefault(finding, None)
+    return list(unique)
 
 
 # ---------------------------------------------------------------- logic
@@ -330,12 +336,14 @@ def summary_markdown(tool, label, findings, threshold):
     lines.append("| " + " | ".join(counts) + " |")
     lines.append("|" + "---|" * len(counts))
     lines.append("| " + " | ".join(str(v) for v in counts.values()) + " |")
-    if blocking:
-        lines += ["", "| Severity | Rule | Location | Title |", "|---|---|---|---|"]
-        ordered = sorted(blocking, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule_id))
+    if findings:
+        lines += ["", "| Severity | Blocks | Rule | Location | Title |", "|---|---|---|---|---|"]
+        ordered = sorted(findings, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule_id, f.location))
+        limit = SEVERITY_RANK[threshold]
         for finding in ordered[:MAX_TABLE_ROWS]:
+            blocks = "yes" if SEVERITY_RANK[finding.severity] >= limit else "no"
             lines.append(
-                f"| {finding.severity} | {md_escape(finding.rule_id)} | "
+                f"| {finding.severity} | {blocks} | {md_escape(finding.rule_id)} | "
                 f"{md_escape(finding.location)} | {md_escape(finding.title)} |"
             )
         if len(ordered) > MAX_TABLE_ROWS:

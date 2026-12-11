@@ -226,7 +226,22 @@ def test_summary_escapes_markdown_and_html(tmp_path):
     assert "`" not in out.replace("\\`", "")
     table_rows = [line for line in out.splitlines() if line.startswith("| HIGH")]
     assert len(table_rows) == 1
-    assert table_rows[0].count(" | ") == 3
+    assert table_rows[0].count(" | ") == 4
+
+
+def test_summary_lists_findings_below_the_threshold(tmp_path):
+    report = write(tmp_path, "h.json", [{"code": "DL3007", "level": "warning", "file": "D", "line": 1}])
+    code, out = run("summary", "--tool", "hadolint", "--report", str(report))
+    assert code == 0
+    assert "**PASS**" in out
+    assert "| MEDIUM | no | DL3007 |" in out
+
+
+def test_duplicate_findings_are_counted_once(tmp_path):
+    vuln = {"id": "PYSEC-1", "aliases": ["CVE-1"]}
+    payload = {"dependencies": [{"name": "a", "version": "1", "vulns": [vuln, vuln]}, {"name": "a", "version": "1", "vulns": [vuln]}]}
+    findings = af.load_findings("pip-audit", write(tmp_path, "p.json", payload))
+    assert len(findings) == 1
 
 
 def test_summary_caps_rows_and_field_length(tmp_path):
