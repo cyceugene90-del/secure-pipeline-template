@@ -1,0 +1,562 @@
+name: Secure pipeline
+
+# Reusable workflow. Call it from another repository with:
+#
+#   jobs:
+#     security:
+#       uses: cyceugene90-del/secure-pipeline-template/.github/workflows/secure-pipeline.yml@<commit-sha>
+#       permissions:
+#         contents: read
+#         security-events: write
+#
+# See docs/ADOPTING.md for every option.
+
+on:
+  workflow_call:
+    inputs:
+      stages:
+        description: Comma-separated stages to run (secrets, sast, dependencies, config, image, sbom)
+        type: string
+        default: secrets,sast,dependencies,config,image,sbom
+      fail-on-severity:
+        description: Lowest severity that fails the build (LOW, MEDIUM, HIGH, CRITICAL)
+        type: string
+        default: HIGH
+      source-path:
+        description: Folder to scan, relative to the repository root
+        type: string
+        default: .
+      dockerfile:
+        description: Dockerfile to build and scan, relative to the repository root. Empty skips the image stage.
+        type: string
+        default: Dockerfile
+      build-context:
+        description: Docker build context, relative to the repository root
+        type: string
+        default: .
+      python-requirements:
+        description: Space-separated requirements files for pip-audit. Empty skips pip-audit.
+        type: string
+        default: ''
+      ignore-unfixed:
+        description: Do not fail on vulnerabilities that have no fixed version yet
+        type: boolean
+        default: true
+      enforce:
+        description: Fail the stage when findings reach the threshold. The canary turns this off and checks the reports instead.
+        type: boolean
+        default: true
+      upload-sarif:
+        description: Upload SARIF to GitHub code scanning (free on public repositories)
+        type: boolean
+        default: true
+      source-artifact:
+        description: Scan the contents of this artifact from the same run instead of the repository checkout
+        type: string
+        default: ''
+      artifact-prefix:
+        description: Prefix for report artifact names, so the workflow can be called more than once per run
+        type: string
+        default: spt
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Validate inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      secrets: ${{ steps.validate.outputs.secrets }}
+      sast: ${{ steps.validate.outputs.sast }}
+      dependencies: ${{ steps.validate.outputs.dependencies }}
+      config: ${{ steps.validate.outputs.config }}
+      image: ${{ steps.validate.outputs.image }}
+      sbom: ${{ steps.validate.outputs.sbom }}
+    steps:
+      - name: Validate inputs
+        id: validate
+        env:
+          STAGES: ${{ inputs.stages }}
+          SEVERITY: ${{ inputs.fail-on-severity }}
+          SOURCE_PATH: ${{ inputs.source-path }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          BUILD_CONTEXT: ${{ inputs.build-context }}
+          REQUIREMENTS: ${{ inputs.python-requirements }}
+          SOURCE_ARTIFACT: ${{ inputs.source-artifact }}
+          ARTIFACT_PREFIX: ${{ inputs.artifact-prefix }}
+        run: |
+          set -euo pipefail
+          stage_re='(secrets|sast|dependencies|config|image|sbom)'
+          if [[ ! "$STAGES" =~ ^${stage_re}(,${stage_re})*$ ]]; then
+            echo "::error::stages must be a comma-separated list of secrets, sast, dependencies, config, image, sbom"
+            exit 1
+          fi
+          if [[ ! "$SEVERITY" =~ ^(LOW|MEDIUM|HIGH|CRITICAL)$ ]]; then
+            echo "::error::fail-on-severity must be LOW, MEDIUM, HIGH or CRITICAL"
+            exit 1
+          fi
+          check_path() {
+            local name="$1" value="$2"
+            if [[ -z "$value" ]]; then return 0; fi
+            if [[ ! "$value" =~ ^[A-Za-z0-9._/-]+$ || "$value" == /* || "$value" =~ (^|/)\.\.(/|$) ]]; then
+              echo "::error::$name must be a relative path inside the repository"
+              exit 1
+            fi
+          }
+          check_path source-path "$SOURCE_PATH"
+          check_path dockerfile "$DOCKERFILE"
+          check_path build-context "$BUILD_CONTEXT"
+          for req in $REQUIREMENTS; do check_path python-requirements "$req"; done
+          if [[ ! "$SOURCE_ARTIFACT" =~ ^[A-Za-z0-9._-]*$ ]]; then
+            echo "::error::source-artifact may only contain letters, digits, dot, dash and underscore"
+            exit 1
+          fi
+          if [[ ! "$ARTIFACT_PREFIX" =~ ^[A-Za-z0-9._-]{1,40}$ ]]; then
+            echo "::error::artifact-prefix may only contain letters, digits, dot, dash and underscore"
+            exit 1
+          fi
+          for stage in secrets sast dependencies config image sbom; do
+            if [[ ",$STAGES," == *",$stage,"* ]]; then enabled=true; else enabled=false; fi
+            if [[ "$stage" == image && -z "$DOCKERFILE" ]]; then enabled=false; fi
+            echo "$stage=$enabled" >> "$GITHUB_OUTPUT"
+          done
+
+  secrets:
+    name: Secrets (Gitleaks)
+    needs: setup
+    if: needs.setup.outputs.secrets == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: gitleaks
+      - name: Check suppressions
+        run: python3 "$SPT_ASSERT" check-ignores target/.gitleaksignore
+      - name: Run Gitleaks
+        env:
+          SOURCE_ARTIFACT: ${{ inputs.source-artifact }}
+          SOURCE_PATH: ${{ inputs.source-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          if [[ -z "$SOURCE_ARTIFACT" ]]; then
+            mode=(git target)
+          else
+            mode=(dir "target/$SOURCE_PATH")
+          fi
+          for format in json sarif; do
+            gitleaks "${mode[@]}" --no-banner --redact --exit-code 0 \
+              --ignore-gitleaks-allow --gitleaks-ignore-path target/.gitleaksignore \
+              --report-format "$format" --report-path "reports/gitleaks.$format"
+          done
+      - name: Summarise
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" summary --tool gitleaks --report reports/gitleaks.json --threshold "$THRESHOLD" --label "Secrets (Gitleaks)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-secrets
+          path: reports/
+          if-no-files-found: error
+      - name: Upload SARIF
+        if: inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/gitleaks.sarif
+          category: secure-pipeline-gitleaks
+          checkout_path: target
+      - name: Gate
+        if: inputs.enforce
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" gate --tool gitleaks --report reports/gitleaks.json --threshold "$THRESHOLD"
+
+  sast:
+    name: Code (Semgrep)
+    needs: setup
+    if: needs.setup.outputs.sast == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: semgrep
+      - name: Run Semgrep
+        working-directory: target
+        env:
+          SOURCE_PATH: ${{ inputs.source-path }}
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          set -euo pipefail
+          mkdir -p ../reports
+          semgrep scan --metrics=off --disable-version-check \
+            --config p/python --config p/secrets --config p/owasp-top-ten \
+            --json-output=../reports/semgrep.json --sarif-output=../reports/semgrep.sarif \
+            --quiet "$SOURCE_PATH"
+      - name: Summarise
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" summary --tool semgrep --report reports/semgrep.json --threshold "$THRESHOLD" --label "Code (Semgrep)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-sast
+          path: reports/
+          if-no-files-found: error
+      - name: Upload SARIF
+        if: inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: secure-pipeline-semgrep
+          checkout_path: target
+      - name: Gate
+        if: inputs.enforce
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" gate --tool semgrep --report reports/semgrep.json --threshold "$THRESHOLD"
+
+  dependencies:
+    name: Dependencies (Trivy, pip-audit)
+    needs: setup
+    if: needs.setup.outputs.dependencies == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: trivy,pip-audit
+      - name: Check suppressions
+        run: python3 "$SPT_ASSERT" check-ignores target/.trivyignore
+      - name: Run Trivy filesystem scan
+        working-directory: target
+        env:
+          SOURCE_PATH: ${{ inputs.source-path }}
+          IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../reports
+          extra=()
+          if [[ "$IGNORE_UNFIXED" == "true" ]]; then extra+=(--ignore-unfixed); fi
+          if [[ -f .trivyignore ]]; then extra+=(--ignorefile .trivyignore); fi
+          trivy fs --quiet --scanners vuln "${extra[@]}" \
+            --format json --output ../reports/trivy-fs.json "$SOURCE_PATH"
+          trivy convert --quiet --format sarif --output ../reports/trivy-fs.sarif ../reports/trivy-fs.json
+      - name: Run pip-audit
+        working-directory: target
+        env:
+          REQUIREMENTS: ${{ inputs.python-requirements }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$REQUIREMENTS" ]]; then
+            echo "No requirements files given, skipping pip-audit."
+            exit 0
+          fi
+          args=()
+          for req in $REQUIREMENTS; do
+            if [[ ! -f "$req" ]]; then
+              echo "::error::requirements file not found: $req"
+              exit 1
+            fi
+            args+=(--requirement "$req")
+          done
+          pip-audit "${args[@]}" --progress-spinner off --format json --output ../reports/pip-audit.json || true
+          test -s ../reports/pip-audit.json
+      - name: Summarise
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: |
+          set -euo pipefail
+          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-fs.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f reports/pip-audit.json ]]; then
+            python3 "$SPT_ASSERT" summary --tool pip-audit --report reports/pip-audit.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (pip-audit)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-dependencies
+          path: reports/
+          if-no-files-found: error
+      - name: Upload SARIF
+        if: inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/trivy-fs.sarif
+          category: secure-pipeline-trivy-fs
+          checkout_path: target
+      - name: Gate
+        if: inputs.enforce
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: |
+          set -euo pipefail
+          status=0
+          python3 "$SPT_ASSERT" gate --tool trivy --report reports/trivy-fs.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" || status=1
+          if [[ -f reports/pip-audit.json ]]; then
+            python3 "$SPT_ASSERT" gate --tool pip-audit --report reports/pip-audit.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" || status=1
+          fi
+          exit "$status"
+
+  config:
+    name: Dockerfile and IaC (Trivy, hadolint)
+    needs: setup
+    if: needs.setup.outputs.config == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: trivy,hadolint
+      - name: Run Trivy config scan
+        working-directory: target
+        env:
+          SOURCE_PATH: ${{ inputs.source-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../reports
+          extra=()
+          if [[ -f .trivyignore ]]; then extra+=(--ignorefile .trivyignore); fi
+          trivy config --quiet "${extra[@]}" \
+            --format json --output ../reports/trivy-config.json "$SOURCE_PATH"
+          trivy convert --quiet --format sarif --output ../reports/trivy-config.sarif ../reports/trivy-config.json
+      - name: Run hadolint
+        working-directory: target
+        env:
+          SOURCE_PATH: ${{ inputs.source-path }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find "$SOURCE_PATH" -type f \( -name Dockerfile -o -name '*.Dockerfile' -o -name 'Dockerfile.*' \) -not -path '*/.git/*' | sort)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "[]" > ../reports/hadolint.json
+            exit 0
+          fi
+          hadolint --no-fail --format json "${files[@]}" > ../reports/hadolint.json
+          hadolint --no-fail --format sarif "${files[@]}" > ../reports/hadolint.sarif
+      - name: Summarise
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: |
+          set -euo pipefail
+          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-config.json --threshold "$THRESHOLD" --label "Config (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+          python3 "$SPT_ASSERT" summary --tool hadolint --report reports/hadolint.json --threshold "$THRESHOLD" --label "Dockerfile (hadolint)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-config
+          path: reports/
+          if-no-files-found: error
+      - name: Upload Trivy SARIF
+        if: inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/trivy-config.sarif
+          category: secure-pipeline-trivy-config
+          checkout_path: target
+      - name: Upload hadolint SARIF
+        if: inputs.upload-sarif && hashFiles('reports/hadolint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/hadolint.sarif
+          category: secure-pipeline-hadolint
+          checkout_path: target
+      - name: Gate
+        if: inputs.enforce
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: |
+          set -euo pipefail
+          status=0
+          python3 "$SPT_ASSERT" gate --tool trivy --report reports/trivy-config.json --threshold "$THRESHOLD" || status=1
+          python3 "$SPT_ASSERT" gate --tool hadolint --report reports/hadolint.json --threshold "$THRESHOLD" || status=1
+          exit "$status"
+
+  image:
+    name: Container image (Trivy)
+    needs: setup
+    if: needs.setup.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: trivy
+      - name: Build image
+        working-directory: target
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          BUILD_CONTEXT: ${{ inputs.build-context }}
+        run: docker build --pull --file "$DOCKERFILE" --tag spt-scan:local "$BUILD_CONTEXT"
+      - name: Run Trivy image scan
+        working-directory: target
+        env:
+          IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../reports
+          extra=()
+          if [[ "$IGNORE_UNFIXED" == "true" ]]; then extra+=(--ignore-unfixed); fi
+          if [[ -f .trivyignore ]]; then extra+=(--ignorefile .trivyignore); fi
+          trivy image --quiet --scanners vuln "${extra[@]}" \
+            --format json --output ../reports/trivy-image.json spt-scan:local
+          trivy convert --quiet --format sarif --output ../reports/trivy-image.sarif ../reports/trivy-image.json
+      - name: Summarise
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-image.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Container image (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-image
+          path: reports/
+          if-no-files-found: error
+      - name: Upload SARIF
+        if: inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/trivy-image.sarif
+          category: secure-pipeline-trivy-image
+          checkout_path: target
+      - name: Gate
+        if: inputs.enforce
+        env:
+          THRESHOLD: ${{ inputs.fail-on-severity }}
+        run: python3 "$SPT_ASSERT" gate --tool trivy --report reports/trivy-image.json --ignore-file target/.trivyignore --threshold "$THRESHOLD"
+
+  sbom:
+    name: SBOM (Trivy, CycloneDX)
+    needs: setup
+    if: needs.setup.outputs.sbom == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        if: inputs.source-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - name: Download source artifact
+        if: inputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source-artifact }}
+          path: target
+      - uses: $/.github/actions/setup-tools
+        with:
+          tools: trivy
+      - name: Generate SBOM
+        working-directory: target
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          BUILD_CONTEXT: ${{ inputs.build-context }}
+          SOURCE_PATH: ${{ inputs.source-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../reports
+          if [[ -n "$DOCKERFILE" ]]; then
+            docker build --pull --file "$DOCKERFILE" --tag spt-scan:local "$BUILD_CONTEXT"
+            trivy image --quiet --format cyclonedx --output ../reports/sbom.cdx.json spt-scan:local
+          else
+            trivy fs --quiet --format cyclonedx --output ../reports/sbom.cdx.json "$SOURCE_PATH"
+          fi
+      - name: Check SBOM
+        run: |
+          set -euo pipefail
+          python3 "$SPT_ASSERT" sbom --report reports/sbom.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-sbom
+          path: reports/sbom.cdx.json
+          if-no-files-found: error

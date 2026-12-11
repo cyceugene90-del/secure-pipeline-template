@@ -1,0 +1,148 @@
+{
+ "SchemaVersion": 2,
+ "ArtifactName": "python:3.6-slim",
+ "Results": [
+  {
+   "Target": "python:3.6-slim (debian 11.2)",
+   "Class": "os-pkgs",
+   "Type": "debian",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2026-109518",
+     "PkgName": "apt",
+     "InstalledVersion": "2.2.4",
+     "FixedVersion": null,
+     "Severity": "HIGH",
+     "Title": "apt: apt: Remote code execution via hard link reuse during package download retries"
+    },
+    {
+     "VulnerabilityID": "CVE-2011-3374",
+     "PkgName": "apt",
+     "InstalledVersion": "2.2.4",
+     "FixedVersion": null,
+     "Severity": "LOW",
+     "Title": "It was found that apt-key in apt, all versions, do not correctly valid ..."
+    },
+    {
+     "VulnerabilityID": "CVE-2022-3715",
+     "PkgName": "bash",
+     "InstalledVersion": "5.1-2+b3",
+     "FixedVersion": null,
+     "Severity": "HIGH",
+     "Title": "bash: a heap-buffer-overflow in valid_parameter_transform"
+    },
+    {
+     "VulnerabilityID": "TEMP-0841856-B18BAF",
+     "PkgName": "bash",
+     "InstalledVersion": "5.1-2+b3",
+     "FixedVersion": null,
+     "Severity": "LOW",
+     "Title": "[Privilege escalation possible to other user than root]"
+    },
+    {
+     "VulnerabilityID": "CVE-2021-3995",
+     "PkgName": "bsdutils",
+     "InstalledVersion": "1:2.36.1-8",
+     "FixedVersion": "2.36.1-8+deb11u1",
+     "Severity": "MEDIUM",
+     "Title": "util-linux: Unauthorized unmount of FUSE filesystems belonging to users with similar uid"
+    },
+    {
+     "VulnerabilityID": "CVE-2021-3996",
+     "PkgName": "bsdutils",
+     "InstalledVersion": "1:2.36.1-8",
+     "FixedVersion": "2.36.1-8+deb11u1",
+     "Severity": "MEDIUM",
+     "Title": "util-linux: Unauthorized unmount of filesystems in libmount"
+    },
+    {
+     "VulnerabilityID": "DLA-4485-1",
+     "PkgName": "ca-certificates",
+     "InstalledVersion": "20210119",
+     "FixedVersion": "20230311+deb12u1~deb11u1",
+     "Severity": "UNKNOWN",
+     "Title": "ca-certificates - CA certificates update"
+    },
+    {
+     "VulnerabilityID": "DLA-4726-1",
+     "PkgName": "ca-certificates",
+     "InstalledVersion": "20210119",
+     "FixedVersion": "20250419~deb12u1~deb11u1",
+     "Severity": "UNKNOWN",
+     "Title": "ca-certificates - CA certificates update"
+    },
+    {
+     "VulnerabilityID": "CVE-2022-1664",
+     "PkgName": "dpkg",
+     "InstalledVersion": "1.20.9",
+     "FixedVersion": "1.20.10",
+     "Severity": "CRITICAL",
+     "Title": "Dpkg::Source::Archive in dpkg, the Debian package management system, b ..."
+    },
+    {
+     "VulnerabilityID": "CVE-2021-33574",
+     "PkgName": "libc-bin",
+     "InstalledVersion": "2.31-13+deb11u2",
+     "FixedVersion": "2.31-13+deb11u3",
+     "Severity": "CRITICAL",
+     "Title": "glibc: mq_notify does not handle separately allocated thread attributes"
+    }
+   ]
+  },
+  {
+   "Target": "Python",
+   "Class": "lang-pkgs",
+   "Type": "python-pkg",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2023-5752",
+     "PkgName": "pip",
+     "InstalledVersion": "21.2.4",
+     "FixedVersion": "23.3",
+     "Severity": "MEDIUM",
+     "Title": "pip: Mercurial configuration injectable in repo revision when installing via pip"
+    },
+    {
+     "VulnerabilityID": "CVE-2025-8869",
+     "PkgName": "pip",
+     "InstalledVersion": "21.2.4",
+     "FixedVersion": "25.3",
+     "Severity": "MEDIUM",
+     "Title": "pip: pip missing checks on symbolic link extraction"
+    },
+    {
+     "VulnerabilityID": "CVE-2026-1703",
+     "PkgName": "pip",
+     "InstalledVersion": "21.2.4",
+     "FixedVersion": "26.0",
+     "Severity": "LOW",
+     "Title": "pip: pip: Information disclosure via path traversal when installing crafted wheel archives"
+    },
+    {
+     "VulnerabilityID": "CVE-2022-40897",
+     "PkgName": "setuptools",
+     "InstalledVersion": "57.5.0",
+     "FixedVersion": "65.5.1",
+     "Severity": "HIGH",
+     "Title": "pypa-setuptools: Regular Expression Denial of Service (ReDoS) in package_index.py"
+    },
+    {
+     "VulnerabilityID": "CVE-2024-6345",
+     "PkgName": "setuptools",
+     "InstalledVersion": "57.5.0",
+     "FixedVersion": "70.0.0",
+     "Severity": "HIGH",
+     "Title": "pypa/setuptools: Remote code execution via download functions in the package_index module in pypa/setuptools"
+    },
+    {
+     "VulnerabilityID": "GHSA-xmj3-9gf7-h52w",
+     "PkgName": "setuptools",
+     "InstalledVersion": "57.5.0",
+     "FixedVersion": "84.1.0",
+     "Severity": "LOW",
+     "Title": "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
+    }
+   ]
+  }
+ ]
+}

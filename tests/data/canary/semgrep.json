@@ -1,0 +1,39 @@
+{
+ "version": "1.188.0",
+ "results": [
+  {
+   "check_id": "tmp.local.eval-detected",
+   "path": "app.py",
+   "start": {
+    "line": 13,
+    "col": 16,
+    "offset": 224
+   },
+   "end": {
+    "line": 13,
+    "col": 32,
+    "offset": 240
+   },
+   "extra": {
+    "message": "eval on input",
+    "metadata": {
+     "cwe": [
+      "CWE-95"
+     ]
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  }
+ ],
+ "errors": [],
+ "paths": {
+  "scanned": [
+   "app.py",
+   "settings.py"
+  ]
+ }
+}

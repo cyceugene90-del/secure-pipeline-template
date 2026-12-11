@@ -1,0 +1,64 @@
+name: Set up secure pipeline tools
+description: >-
+  Installs pinned scanner releases after checking each download against a
+  SHA-256 that is committed in this file, and points SPT_ASSERT at the
+  findings checker. No third-party actions are used for the scanners.
+inputs:
+  tools:
+    description: Comma-separated list from gitleaks, trivy, hadolint, semgrep, pip-audit
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install pinned tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        GITLEAKS_VERSION: 8.30.1
+        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        TRIVY_VERSION: 0.77.0
+        TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        HADOLINT_VERSION: 2.16.1
+        HADOLINT_SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+      run: |
+        set -euo pipefail
+        if [[ ! "$TOOLS" =~ ^(gitleaks|trivy|hadolint|semgrep|pip-audit)(,(gitleaks|trivy|hadolint|semgrep|pip-audit))*$ ]]; then
+          echo "::error::invalid tools list"
+          exit 1
+        fi
+        bin_dir="$RUNNER_TEMP/spt-bin"
+        dl_dir="$RUNNER_TEMP/spt-download"
+        mkdir -p "$bin_dir" "$dl_dir"
+
+        fetch() {
+          # fetch URL FILE SHA256
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --retry 3 --output "$dl_dir/$2" "$1"
+          echo "$3  $dl_dir/$2" | sha256sum --check --strict
+        }
+
+        IFS=',' read -r -a wanted <<< "$TOOLS"
+        for tool in "${wanted[@]}"; do
+          case "$tool" in
+            gitleaks)
+              fetch "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks.tar.gz "$GITLEAKS_SHA256"
+              tar -xzf "$dl_dir/gitleaks.tar.gz" -C "$bin_dir" gitleaks
+              ;;
+            trivy)
+              fetch "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" trivy.tar.gz "$TRIVY_SHA256"
+              tar -xzf "$dl_dir/trivy.tar.gz" -C "$bin_dir" trivy
+              ;;
+            hadolint)
+              fetch "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64" hadolint "$HADOLINT_SHA256"
+              install -m 0755 "$dl_dir/hadolint" "$bin_dir/hadolint"
+              ;;
+            semgrep|pip-audit)
+              python3 -m venv "$RUNNER_TEMP/spt-$tool"
+              "$RUNNER_TEMP/spt-$tool/bin/pip" install --quiet --disable-pip-version-check \
+                --require-hashes --only-binary ':all:' -r "$GITHUB_ACTION_PATH/requirements-$tool.txt"
+              ln -sf "$RUNNER_TEMP/spt-$tool/bin/$tool" "$bin_dir/$tool"
+              ;;
+          esac
+        done
+        echo "$bin_dir" >> "$GITHUB_PATH"
+        echo "SPT_ASSERT=$GITHUB_ACTION_PATH/../../../scripts/assert_findings.py" >> "$GITHUB_ENV"

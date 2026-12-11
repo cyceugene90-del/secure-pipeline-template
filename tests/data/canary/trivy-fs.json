@@ -1,0 +1,136 @@
+{
+ "SchemaVersion": 2,
+ "Trivy": {
+  "Version": "0.77.0"
+ },
+ "ReportID": "01a24bd9-87d5-788b-ba59-446343f5010e",
+ "CreatedAt": "2026-12-06T14:54:37.013562228Z",
+ "ArtifactName": ".",
+ "ArtifactType": "filesystem",
+ "Results": [
+  {
+   "Target": "requirements.txt",
+   "Class": "lang-pkgs",
+   "Type": "pip",
+   "Packages": [
+    {
+     "Name": "PyYAML",
+     "Identifier": {
+      "PURL": "pkg:pypi/pyyaml@5.3.1",
+      "UID": "dd3d0a300ae25a58"
+     },
+     "Version": "5.3.1",
+     "Locations": [
+      {
+       "StartLine": 2,
+       "EndLine": 2
+      }
+     ],
+     "AnalyzedBy": "pip"
+    },
+    {
+     "Name": "flask",
+     "Identifier": {
+      "PURL": "pkg:pypi/flask@3.1.3",
+      "UID": "493355c20c597ba9"
+     },
+     "Version": "3.1.3",
+     "Licenses": [
+      "BSD-3-Clause"
+     ],
+     "Locations": [
+      {
+       "StartLine": 1,
+       "EndLine": 1
+      }
+     ],
+     "AnalyzedBy": "pip"
+    }
+   ],
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2020-14343",
+     "VendorIDs": [
+      "GHSA-8q59-q68h-6hv4"
+     ],
+     "PkgName": "PyYAML",
+     "PkgIdentifier": {
+      "PURL": "pkg:pypi/pyyaml@5.3.1",
+      "UID": "dd3d0a300ae25a58"
+     },
+     "InstalledVersion": "5.3.1",
+     "FixedVersion": "5.4",
+     "Status": "fixed",
+     "SeveritySource": "ghsa",
+     "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2020-14343",
+     "DataSource": {
+      "ID": "ghsa",
+      "Name": "GitHub Security Advisory pip",
+      "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Apip"
+     },
+     "Fingerprint": "sha256:755471f94d457ae636b282ae01c6c890ee79575fc0087c6770186d51c56ef96d",
+     "Title": "PyYAML: incomplete fix for CVE-2020-1747",
+     "Description": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader. Applications that use the library to process untrusted input may be vulnerable to this flaw. This flaw allows an attacker to execute arbitrary code on the system by abusing the python/object/new constructor. This flaw is due to an incomplete fix for CVE-2020-1747.",
+     "Severity": "CRITICAL",
+     "CweIDs": [
+      "CWE-20"
+     ],
+     "VendorSeverity": {
+      "alma": 2,
+      "cbl-mariner": 4,
+      "ghsa": 4,
+      "nvd": 4,
+      "oracle-oval": 2,
+      "photon": 4,
+      "redhat": 2,
+      "rocky": 2,
+      "ubuntu": 2
+     },
+     "CVSS": {
+      "ghsa": {
+       "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+       "V3Score": 9.8,
+       "V40Score": 9.3
+      },
+      "nvd": {
+       "V2Vector": "AV:N/AC:L/Au:N/C:C/I:C/A:C",
+       "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "V2Score": 10,
+       "V3Score": 9.8
+      },
+      "redhat": {
+       "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "V3Score": 9.8
+      }
+     },
+     "References": [
+      "https://access.redhat.com/security/cve/CVE-2020-14343",
+      "https://bugzilla.redhat.com/show_bug.cgi?id=1860466",
+      "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-14343",
+      "https://errata.almalinux.org/8/ALSA-2021-2583.html",
+      "https://errata.rockylinux.org/RLSA-2021:2583",
+      "https://github.com/SeldonIO/seldon-core/issues/2252",
+      "https://github.com/advisories/GHSA-8q59-q68h-6hv4",
+      "https://github.com/pypa/advisory-database/tree/main/vulns/pyyaml/PYSEC-2021-142.yaml",
+      "https://github.com/yaml/pyyaml",
+      "https://github.com/yaml/pyyaml/commit/a001f2782501ad2d24986959f0239a354675f9dc",
+      "https://github.com/yaml/pyyaml/issues/420",
+      "https://github.com/yaml/pyyaml/issues/420#issuecomment-663673966",
+      "https://github.com/yaml/pyyaml/wiki/PyYAML-yaml.load%28input%29-Deprecation",
+      "https://linux.oracle.com/cve/CVE-2020-14343.html",
+      "https://linux.oracle.com/errata/ELSA-2021-2583.html",
+      "https://nvd.nist.gov/vuln/detail/CVE-2020-14343",
+      "https://pypi.org/project/PyYAML",
+      "https://ubuntu.com/security/notices/USN-4940-1",
+      "https://www.cve.org/CVERecord?id=CVE-2020-14343",
+      "https://www.oracle.com/security-alerts/cpuapr2022.html",
+      "https://www.oracle.com/security-alerts/cpujul2022.html"
+     ],
+     "PublishedDate": "2021-02-09T21:15:12.707Z",
+     "LastModifiedDate": "2026-06-17T02:54:34.453Z"
+    }
+   ]
+  }
+ ]
+}

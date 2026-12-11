@@ -1,0 +1,108 @@
+name: Canary
+
+# Proves that every stage of the pipeline still catches what it should.
+# It writes intentionally vulnerable fixtures at runtime, runs the same
+# reusable pipeline against them in report-only mode, and then checks that
+# each planted issue was reported and that each stage would have failed.
+# This workflow is green when the scanners catch everything.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      upload-sarif:
+        description: Also upload canary findings to code scanning (they will show as alerts)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    name: Write canary fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate fixtures
+        run: python3 scripts/make_canary_fixtures.py "$RUNNER_TEMP/canary-target"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-target
+          path: ${{ runner.temp }}/canary-target/
+          if-no-files-found: error
+          retention-days: 1
+
+  pipeline:
+    name: Pipeline on fixtures
+    needs: fixtures
+    uses: ./.github/workflows/secure-pipeline.yml
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      source-artifact: canary-target
+      source-path: .
+      dockerfile: Dockerfile
+      build-context: .
+      python-requirements: requirements.txt
+      ignore-unfixed: false
+      enforce: false
+      upload-sarif: ${{ github.event_name == 'workflow_dispatch' && inputs.upload-sarif && !github.event.repository.private }}
+      artifact-prefix: canary
+
+  verify:
+    name: Verify every stage fired
+    needs: pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: canary-*
+          path: reports
+          merge-multiple: true
+      - name: Each gate fails on its report
+        run: |
+          set -euo pipefail
+          status=0
+          for pair in gitleaks:gitleaks semgrep:semgrep trivy:trivy-fs pip-audit:pip-audit trivy:trivy-config trivy:trivy-image; do
+            tool="${pair%%:*}"
+            file="${pair##*:}"
+            if python3 scripts/assert_findings.py gate --tool "$tool" --report "reports/$file.json" > /dev/null; then
+              echo "::error::$file passed the HIGH gate, but the canary expects it to fail"
+              status=1
+            else
+              echo "$file: gate failed as expected"
+            fi
+          done
+          exit "$status"
+      - name: Detection matrix
+        run: |
+          set -euo pipefail
+          python3 scripts/assert_findings.py matrix --reports-dir reports \
+            --expectations canary/expectations.json --json-out reports/canary-matrix.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: SBOM lists the vulnerable package
+        run: python3 scripts/assert_findings.py sbom --report reports/sbom.cdx.json --expect-component pyyaml@5.3.1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload matrix
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-matrix
+          path: reports/canary-matrix.json
+          if-no-files-found: warn

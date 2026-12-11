@@ -1,0 +1,60 @@
+{
+  "threshold": "HIGH",
+  "reports": {
+    "gitleaks": {"tool": "gitleaks", "file": "gitleaks.json", "stage": "secrets"},
+    "semgrep": {"tool": "semgrep", "file": "semgrep.json", "stage": "sast"},
+    "trivy-fs": {"tool": "trivy", "file": "trivy-fs.json", "stage": "dependencies"},
+    "pip-audit": {"tool": "pip-audit", "file": "pip-audit.json", "stage": "dependencies"},
+    "trivy-config": {"tool": "trivy", "file": "trivy-config.json", "stage": "config"},
+    "hadolint": {"tool": "hadolint", "file": "hadolint.json", "stage": "config"},
+    "trivy-image": {"tool": "trivy", "file": "trivy-image.json", "stage": "image"}
+  },
+  "planted": [
+    {
+      "issue": "Fake AWS access key in source",
+      "stage": "secrets",
+      "caught_by": {"gitleaks": ["aws-access-token"], "semgrep": ["*aws*"]},
+      "optional": ["semgrep"]
+    },
+    {
+      "issue": "Fake GitHub token in source",
+      "stage": "secrets",
+      "caught_by": {"gitleaks": ["github-pat"], "semgrep": ["*github*"]},
+      "optional": ["semgrep"]
+    },
+    {
+      "issue": "eval() on request input",
+      "stage": "sast",
+      "caught_by": {"semgrep": ["*eval*"]}
+    },
+    {
+      "issue": "SQL built by string concatenation",
+      "stage": "sast",
+      "caught_by": {"semgrep": ["*sql*"]}
+    },
+    {
+      "issue": "PyYAML 5.3.1 (CVE-2020-14343)",
+      "stage": "dependencies",
+      "caught_by": {
+        "trivy-fs": ["CVE-2020-14343"],
+        "pip-audit": ["CVE-2020-14343"],
+        "trivy-image": ["CVE-2020-14343"]
+      }
+    },
+    {
+      "issue": "Container runs as root",
+      "stage": "config",
+      "caught_by": {"trivy-config": ["DS-0002", "DS002"], "hadolint": ["DL3002"]}
+    },
+    {
+      "issue": "Base image uses the latest tag",
+      "stage": "config",
+      "caught_by": {"trivy-config": ["DS-0001", "DS001"], "hadolint": ["DL3007"]}
+    },
+    {
+      "issue": "End-of-life base image (python:3.6-slim)",
+      "stage": "image",
+      "caught_by": {"trivy-image": ["class:os-pkgs"]}
+    }
+  ]
+}

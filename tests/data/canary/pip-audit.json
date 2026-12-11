@@ -1,0 +1,38 @@
+{
+ "dependencies": [
+  {
+   "name": "flask",
+   "version": "3.1.3",
+   "vulns": []
+  },
+  {
+   "name": "pyyaml",
+   "version": "5.3.1",
+   "vulns": [
+    {
+     "id": "PYSEC-2021-142",
+     "fix_versions": [
+      "5.4"
+     ],
+     "aliases": [
+      "GHSA-8q59-q68h-6hv4",
+      "CVE-2020-14343"
+     ],
+     "description": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader. Applications that use the library to process untrusted input may be vulnerable to this flaw. This flaw allows an attacker to execute arbitrary code on the system by abusing the python/object/new constructor. This flaw is due to an incomplete fix for CVE-2020-1747."
+    },
+    {
+     "id": "PYSEC-2021-142",
+     "fix_versions": [
+      "5.4"
+     ],
+     "aliases": [
+      "GHSA-8q59-q68h-6hv4",
+      "CVE-2020-14343"
+     ],
+     "description": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader. Applications that use the library to process untrusted input may be vulnerable to this flaw. This flaw allows an attacker to execute arbitrary code on the system by abusing the python/object/new constructor. This flaw is due to an incomplete fix for CVE-2020-1747."
+    }
+   ]
+  }
+ ],
+ "fixes": []
+}

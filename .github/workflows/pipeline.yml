@@ -1,0 +1,34 @@
+name: Pipeline
+
+# Runs the reusable secure pipeline against this repository and the sample
+# app. This is the "clean" target, so every stage is expected to pass.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secure-pipeline:
+    uses: ./.github/workflows/secure-pipeline.yml
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      source-path: .
+      dockerfile: app/Dockerfile
+      build-context: app
+      python-requirements: app/requirements.txt
+      fail-on-severity: HIGH
+      # Code scanning is free on public repositories only.
+      upload-sarif: ${{ !github.event.repository.private }}

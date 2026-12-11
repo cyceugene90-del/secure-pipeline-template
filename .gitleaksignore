@@ -1,0 +1,11 @@
+# Gitleaks skips the finding fingerprints listed in this file.
+#
+# Every entry needs a comment block directly above it with a reason and a
+# review date, for example:
+#
+#   # reason: documentation example, not a real key.
+#   # review-by: 2027-03-31
+#   docs/example.md:generic-api-key:12
+#
+# The pipeline fails if an entry has no reason, no date, or a date that has
+# passed. Nothing is suppressed today.
