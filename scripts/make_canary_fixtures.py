@@ -67,7 +67,9 @@ def app_py():
 
 def requirements_txt():
     # PyYAML 5.3.1 has CVE-2020-14343 (arbitrary code execution, CVSS 9.8).
-    return "flask==3.1.3\nPyYAML==5.3.1\n"
+    # Flask 2.0.3 is the newest release that still installs on Python 3.6,
+    # which the end-of-life canary image uses.
+    return "flask==2.0.3\nPyYAML==5.3.1\n"
 
 
 def dockerfile():

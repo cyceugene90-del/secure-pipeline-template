@@ -146,7 +146,8 @@ jobs:
         with:
           name: ${{ inputs.source-artifact }}
           path: target
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: gitleaks
       - name: Check suppressions
@@ -217,7 +218,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: semgrep
       - name: Run Semgrep
@@ -281,7 +283,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: trivy,pip-audit
       - name: Check suppressions
@@ -378,7 +381,8 @@ jobs:
         with:
           name: ${{ inputs.source-artifact }}
           path: target
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: trivy,hadolint
       - name: Run Trivy config scan
@@ -467,7 +471,8 @@ jobs:
         with:
           name: ${{ inputs.source-artifact }}
           path: target
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: trivy
       - name: Build image
@@ -532,7 +537,8 @@ jobs:
         with:
           name: ${{ inputs.source-artifact }}
           path: target
-      - uses: $/.github/actions/setup-tools
+      # "$/" runs the helper from the exact commit of this workflow, so it is pinned.
+      - uses: $/.github/actions/setup-tools # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           tools: trivy
       - name: Generate SBOM

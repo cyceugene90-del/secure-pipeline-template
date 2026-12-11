@@ -38,7 +38,20 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --disable-pip-version-check pip-audit==2.10.1
-      - run: pip-audit -r app/requirements-dev.txt -r .github/actions/setup-tools/requirements-semgrep.txt -r .github/actions/setup-tools/requirements-pip-audit.txt
+      # Hash-locked files cannot be mixed with unhashed ones in one pip run.
+      - run: pip-audit -r app/requirements-dev.txt
+      - name: Check scanner suppressions
+        run: python scripts/assert_findings.py check-ignores .github/actions/setup-tools/pip-audit-ignore.txt
+      - name: Audit the scanners' own dependencies
+        run: |
+          set -euo pipefail
+          ignores=()
+          while read -r id; do
+            ignores+=(--ignore-vuln "$id")
+          done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' .github/actions/setup-tools/pip-audit-ignore.txt)
+          for lock in .github/actions/setup-tools/requirements-*.txt; do
+            pip-audit --require-hashes "${ignores[@]}" -r "$lock"
+          done
 
   semgrep:
     name: Semgrep

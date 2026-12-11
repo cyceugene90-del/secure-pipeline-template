@@ -1,0 +1,19 @@
+# Known vulnerabilities in the scanners' own dependencies that cannot be fixed
+# yet, because Semgrep 1.189.0 pins these exact versions (mcp==1.29.0 and
+# wcmatch~=8.3). Same rules as .trivyignore: a reason and a review date.
+
+# reason: Semgrep pins mcp 1.29.0. These advisories affect the MCP server and
+# client transports and OAuth support, and the pipeline only runs "semgrep scan",
+# which never starts an MCP server or client.
+# review-by: 2027-01-31
+CVE-2026-59951
+CVE-2026-116685
+CVE-2026-116684
+CVE-2026-116686
+CVE-2026-115563
+
+# reason: Semgrep pins wcmatch 8.x. The issue is slow matching of crafted file
+# names against multi-star patterns. A hostile repository could slow a scan
+# down, which the job timeout limits, but it cannot change the result.
+# review-by: 2027-01-31
+CVE-2026-132276
