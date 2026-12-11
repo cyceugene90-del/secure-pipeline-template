@@ -58,7 +58,14 @@ The checker has its own tests with real reports that I generated locally from ea
 
 ## Results
 
-See [RESULTS.md](RESULTS.md) for the detection matrix, false positives on the clean app, the time each stage takes and the size of the SBOM, all from real CI runs.
+From real runs on 11 December 2026 (full details in [RESULTS.md](RESULTS.md)):
+
+- Every planted issue was caught, and every stage would have blocked the build.
+- The clean sample app produced zero findings of any severity across all seven reports.
+- The whole pipeline took 45 seconds of wall clock time on the clean app and 69 seconds on the canary, because the stages run in parallel.
+- Overlap between tools helped. Gitleaks caught a fake GitHub token that Semgrep's secret rules missed, and Semgrep flagged a root Dockerfile that I had only planned for Trivy and hadolint to catch.
+- Being caught is not the same as blocking. The `latest` tag was only ever reported as `MEDIUM`, so on its own it would not stop a build at the default `HIGH` threshold.
+- Building it found real problems in my own setup: the newest official Python base image already had 12 fixable `HIGH` vulnerabilities, and Semgrep itself pins two dependencies with known vulnerabilities.
 
 ## Using it in your own repository
 
