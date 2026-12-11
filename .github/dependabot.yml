@@ -1,18 +1,29 @@
+# A 7 day cooldown means a newly published release is only proposed once it
+# has been public for a week, which gives time for a compromised release to
+# be noticed and pulled.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /app
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: pip
     directory: /.github/actions/setup-tools
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directory: /app
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
