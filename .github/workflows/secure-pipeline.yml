@@ -172,7 +172,7 @@ jobs:
       - name: Summarise
         env:
           THRESHOLD: ${{ inputs.fail-on-severity }}
-        run: python3 "$SPT_ASSERT" summary --tool gitleaks --report reports/gitleaks.json --threshold "$THRESHOLD" --label "Secrets (Gitleaks)" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 "$SPT_ASSERT" summary --tool gitleaks --report reports/gitleaks.json --threshold "$THRESHOLD" --label "Secrets (Gitleaks)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -237,7 +237,7 @@ jobs:
       - name: Summarise
         env:
           THRESHOLD: ${{ inputs.fail-on-severity }}
-        run: python3 "$SPT_ASSERT" summary --tool semgrep --report reports/semgrep.json --threshold "$THRESHOLD" --label "Code (Semgrep)" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 "$SPT_ASSERT" summary --tool semgrep --report reports/semgrep.json --threshold "$THRESHOLD" --label "Code (Semgrep)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -328,9 +328,9 @@ jobs:
           THRESHOLD: ${{ inputs.fail-on-severity }}
         run: |
           set -euo pipefail
-          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-fs.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-fs.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (Trivy)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -f reports/pip-audit.json ]]; then
-            python3 "$SPT_ASSERT" summary --tool pip-audit --report reports/pip-audit.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (pip-audit)" >> "$GITHUB_STEP_SUMMARY"
+            python3 "$SPT_ASSERT" summary --tool pip-audit --report reports/pip-audit.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Dependencies (pip-audit)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload reports
         if: always()
@@ -415,8 +415,8 @@ jobs:
           THRESHOLD: ${{ inputs.fail-on-severity }}
         run: |
           set -euo pipefail
-          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-config.json --threshold "$THRESHOLD" --label "Config (Trivy)" >> "$GITHUB_STEP_SUMMARY"
-          python3 "$SPT_ASSERT" summary --tool hadolint --report reports/hadolint.json --threshold "$THRESHOLD" --label "Dockerfile (hadolint)" >> "$GITHUB_STEP_SUMMARY"
+          python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-config.json --threshold "$THRESHOLD" --label "Config (Trivy)" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$SPT_ASSERT" summary --tool hadolint --report reports/hadolint.json --threshold "$THRESHOLD" --label "Dockerfile (hadolint)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -497,7 +497,7 @@ jobs:
       - name: Summarise
         env:
           THRESHOLD: ${{ inputs.fail-on-severity }}
-        run: python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-image.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Container image (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 "$SPT_ASSERT" summary --tool trivy --report reports/trivy-image.json --ignore-file target/.trivyignore --threshold "$THRESHOLD" --label "Container image (Trivy)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
